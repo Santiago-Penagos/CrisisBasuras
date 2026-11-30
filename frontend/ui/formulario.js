@@ -1,3 +1,5 @@
+import { TIPOS, TIPOS_VALIDOS } from '../catalogos.js';
+
 let callbacks = { onEnviar: () => {}, onCancelar: () => {} };
 let elementos = null;
 
@@ -18,7 +20,17 @@ const obtenerElementos = () => {
   return elementos;
 };
 
-const TIPOS_VALIDOS = ['basura', 'escombros', 'llantas', 'otro'];
+const MENSAJE_TIPO_INVALIDO = `Debe ser uno de: ${TIPOS_VALIDOS.join(', ')}`;
+
+const poblarTipos = (select) => {
+  select.querySelectorAll('option[value]:not([value=""])').forEach((option) => option.remove());
+  Object.entries(TIPOS).forEach(([valor, { etiqueta }]) => {
+    const option = document.createElement('option');
+    option.value = valor;
+    option.textContent = etiqueta;
+    select.appendChild(option);
+  });
+};
 
 const actualizarTextoCoordenadas = (el, lat, lng) => {
   el.coordenadas.textContent = `Lat: ${Number(lat).toFixed(6)}, Lng: ${Number(lng).toFixed(6)}`;
@@ -46,7 +58,7 @@ export const validarReporte = (datos) => {
   }
 
   if (!TIPOS_VALIDOS.includes(datos.tipo)) {
-    errores.tipo = 'Debe ser uno de: basura, escombros, llantas, otro';
+    errores.tipo = MENSAJE_TIPO_INVALIDO;
   }
 
   const descripcion = String(datos.descripcion ?? '').trim();
@@ -101,6 +113,7 @@ export const cerrarFormulario = () => {
 export const iniciarFormulario = ({ onEnviar, onCancelar }) => {
   callbacks = { onEnviar, onCancelar };
   const el = obtenerElementos();
+  poblarTipos(el.tipo);
 
   el.form.addEventListener('submit', (event) => {
     event.preventDefault();

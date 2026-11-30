@@ -15,17 +15,18 @@ The system SHALL provide a frontend structure using vanilla JavaScript ES module
 
 #### Scenario: api/index.js switches between mock and real API
 - **WHEN** `USE_MOCK` is `true`
-- **THEN** `api/index.js` imports from `./mockApi` and exports `api` object with `getReportes`
+- **THEN** `api/index.js` imports `* as mockApi` from `./mockApi.js` and `* as reportesApi` from `./reportesApi.js` completely (sin import condicional) and exports `api = USE_MOCK ? mockApi : reportesApi`
+- **THEN** `api` expone tanto `getReportes` como `crearReporte`
 - **WHEN** `USE_MOCK` is `false`
-- **THEN** `api/index.js` imports from `./reportesApi` and exports `api` object with `getReportes`
+- **THEN** `api` es `reportesApi` con `getReportes` y `crearReporte`
 
 #### Scenario: main.js imports only from api/index.js
 - **WHEN** `main.js` starts
-- **THEN** it imports `{ getReportes } from './api/index.js'` and calls it to load reports
+- **THEN** it imports `{ api } from './api/index.js'` and calls `api.getReportes()` to load reports
 
 #### Scenario: mapView renders GeoJSON with Leaflet
 - **WHEN** `mapView.js` receives `FeatureCollection` reportes
-- **THEN** it uses `L.geoJSON(reportes, { pointToLayer: (f, l) => L.marker(l) })` and adds to map without manual coordinate conversion
+- **THEN** it uses `L.geoJSON(reportes, { pointToLayer: (f, l) => L.circleMarker(l, opciones) })` with the fill color from the report state and adds to map without manual coordinate conversion
 - **THEN** Leaflet correctly places markers respecting GeoJSON `[lng, lat]` order
 
 #### Scenario: mensajes.js shows loading and error states
