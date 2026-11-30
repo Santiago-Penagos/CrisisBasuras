@@ -11,6 +11,7 @@
 <body>
   <header>
     <h1>Mapa de Basuras y Escombros</h1>
+    <button id="btn-admin" class="btn-admin" type="button">Admin</button>
   </header>
   <div id="map"></div>
   <section id="mensajes"></section>
@@ -41,8 +42,28 @@
         <span class="error-campo error-general" id="error-general"></span>
 
         <div class="acciones">
-          <button type="button" id="btn-cancelar">Cancelar</button>
-          <button type="submit" id="btn-crear">Crear reporte</button>
+          <button type="button" id="btn-cancelar" class="btn-secundario">Cancelar</button>
+          <button type="submit" id="btn-crear" class="btn-primario">Crear reporte</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-login" class="modal oculto" role="dialog" aria-modal="true" aria-labelledby="login-titulo">
+    <div class="modal-contenido">
+      <h2 id="login-titulo">Acceso administrador</h2>
+      <form id="form-login" novalidate>
+        <label for="login-usuario">Usuario</label>
+        <input id="login-usuario" name="usuario" type="text" autocomplete="username" required>
+
+        <label for="login-password">Contraseña</label>
+        <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+
+        <span class="error-campo error-general" id="error-login"></span>
+
+        <div class="acciones">
+          <button type="button" id="btn-cancelar-login" class="btn-secundario">Cancelar</button>
+          <button type="submit" id="btn-ingresar-login" class="btn-primario">Ingresar</button>
         </div>
       </form>
     </div>
