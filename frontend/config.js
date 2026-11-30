@@ -1,4 +1,4 @@
-export const API_URL = 'https://api.example.com';
-export const USE_MOCK = true
+export const API_URL = 'http://localhost:3000';
+export const USE_MOCK = false
 
 ;
