@@ -2,6 +2,7 @@ const USUARIO_MOCK = 'admin';
 const PASSWORD_MOCK = 'admin123';
 const TOKEN_MOCK = 'mock-token';
 const ESTADOS_VALIDOS = ['reportado', 'en_atencion', 'limpiado'];
+const RETRASO_GET_REPORTES_MS = 500;
 
 const crearError = (mensaje, status) => {
   const error = new Error(mensaje);
@@ -100,8 +101,7 @@ const reportes = [
 ];
 
 export const getReportes = async () => {
-  // Simulate network delay of 500ms
-  await new Promise(resolve => setTimeout(resolve, 500));
+  await new Promise(resolve => setTimeout(resolve, RETRASO_GET_REPORTES_MS));
   return {
     type: 'FeatureCollection',
     features: reportes

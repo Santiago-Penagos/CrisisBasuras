@@ -2,6 +2,7 @@ import { TIPOS, TIPOS_VALIDOS } from '../catalogos.js';
 
 let callbacks = { onEnviar: () => {}, onCancelar: () => {} };
 let elementos = null;
+let elementoFocoOrigen = null;
 
 const obtenerElementos = () => {
   if (elementos) {
@@ -80,8 +81,37 @@ export const mostrarErrores = (errores) => {
 
 export const estaAbierto = () => !obtenerElementos().modal.classList.contains('oculto');
 
+const guardarFocoOrigen = () => {
+  const activo = document.activeElement;
+  if (activo && activo !== document.body && activo !== document.documentElement) {
+    elementoFocoOrigen = activo;
+    return;
+  }
+  elementoFocoOrigen = document.getElementById('map');
+};
+
+const restaurarFoco = () => {
+  const el = obtenerElementos();
+  const origen = elementoFocoOrigen;
+  if (origen && origen.isConnected && !el.modal.contains(origen)) {
+    origen.focus();
+  } else {
+    const mapa = document.getElementById('map');
+    if (mapa) {
+      if (!mapa.hasAttribute('tabindex')) {
+        mapa.setAttribute('tabindex', '-1');
+      }
+      mapa.focus();
+    }
+  }
+  elementoFocoOrigen = null;
+};
+
 export const abrirFormulario = ({ lat, lng }) => {
   const el = obtenerElementos();
+  if (!estaAbierto()) {
+    guardarFocoOrigen();
+  }
   el.latitud.value = String(lat);
   el.longitud.value = String(lng);
   actualizarTextoCoordenadas(el, lat, lng);
@@ -101,6 +131,7 @@ export const actualizarCoordenadas = ({ lat, lng }) => {
 
 export const cerrarFormulario = () => {
   const el = obtenerElementos();
+  const estabaAbierto = !el.modal.classList.contains('oculto');
   el.modal.classList.add('oculto');
   el.form.reset();
   el.latitud.value = '';
@@ -108,6 +139,9 @@ export const cerrarFormulario = () => {
   el.coordenadas.textContent = '';
   el.contador.textContent = '0';
   limpiarErrores();
+  if (estabaAbierto) {
+    restaurarFoco();
+  }
 };
 
 export const iniciarFormulario = ({ onEnviar, onCancelar }) => {
@@ -141,6 +175,14 @@ export const iniciarFormulario = ({ onEnviar, onCancelar }) => {
   });
 
   el.form.querySelector('#btn-cancelar').addEventListener('click', () => {
+    callbacks.onCancelar();
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !estaAbierto()) {
+      return;
+    }
+    event.preventDefault();
     callbacks.onCancelar();
   });
 

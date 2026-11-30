@@ -1,9 +1,19 @@
 import { API_URL } from '../config.js';
 
+const MENSAJE_SIN_CONEXION = 'No hay conexión con el servidor. Revisa tu conexión e intenta de nuevo.';
+
 const crearError = (mensaje, status) => {
   const error = new Error(mensaje);
   error.status = status;
   return error;
+};
+
+const fetchSeguro = async (url, opciones) => {
+  try {
+    return await fetch(url, opciones);
+  } catch (_) {
+    throw crearError(MENSAJE_SIN_CONEXION, 0);
+  }
 };
 
 const extraerMensajeError = async (response, mensajePorDefecto) => {
@@ -22,24 +32,20 @@ const extraerMensajeError = async (response, mensajePorDefecto) => {
 };
 
 export const getReportes = async () => {
-  const response = await fetch(`${API_URL}/api/v1/reportes`);
+  const response = await fetchSeguro(`${API_URL}/api/v1/reportes`);
   if (!response.ok) {
-    throw new Error(`Error ${response.status}: No se pudieron cargar los reportes`);
+    const mensaje = await extraerMensajeError(response, 'No se pudieron cargar los reportes');
+    throw crearError(mensaje, response.status);
   }
   const data = await response.json();
   return data;
 };
 
 export const crearReporte = async (formData) => {
-  let response;
-  try {
-    response = await fetch(`${API_URL}/api/v1/reportes`, {
-      method: 'POST',
-      body: formData
-    });
-  } catch (_) {
-    throw new Error('No hay conexión con el servidor, intenta de nuevo');
-  }
+  const response = await fetchSeguro(`${API_URL}/api/v1/reportes`, {
+    method: 'POST',
+    body: formData
+  });
 
   if (!response.ok) {
     const mensaje = await extraerMensajeError(response, 'No se pudo crear el reporte');
@@ -50,16 +56,11 @@ export const crearReporte = async (formData) => {
 };
 
 export const login = async (usuario, password) => {
-  let response;
-  try {
-    response = await fetch(`${API_URL}/api/v1/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ usuario, password })
-    });
-  } catch (_) {
-    throw new Error('No hay conexión con el servidor, intenta de nuevo');
-  }
+  const response = await fetchSeguro(`${API_URL}/api/v1/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ usuario, password })
+  });
 
   if (!response.ok) {
     const mensaje = await extraerMensajeError(response, 'Usuario o contraseña incorrectos');
@@ -70,19 +71,14 @@ export const login = async (usuario, password) => {
 };
 
 export const cambiarEstado = async (id, estado, token) => {
-  let response;
-  try {
-    response = await fetch(`${API_URL}/api/v1/reportes/${id}/estado`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`
-      },
-      body: JSON.stringify({ estado })
-    });
-  } catch (_) {
-    throw new Error('No hay conexión con el servidor, intenta de nuevo');
-  }
+  const response = await fetchSeguro(`${API_URL}/api/v1/reportes/${id}/estado`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`
+    },
+    body: JSON.stringify({ estado })
+  });
 
   if (!response.ok) {
     const mensaje = await extraerMensajeError(response, 'No se pudo actualizar el estado');
@@ -93,15 +89,10 @@ export const cambiarEstado = async (id, estado, token) => {
 };
 
 export const eliminarReporte = async (id, token) => {
-  let response;
-  try {
-    response = await fetch(`${API_URL}/api/v1/reportes/${id}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` }
-    });
-  } catch (_) {
-    throw new Error('No hay conexión con el servidor, intenta de nuevo');
-  }
+  const response = await fetchSeguro(`${API_URL}/api/v1/reportes/${id}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` }
+  });
 
   if (!response.ok) {
     const mensaje = await extraerMensajeError(response, 'No se pudo eliminar el reporte');
