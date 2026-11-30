@@ -90,7 +90,7 @@ rules:
     - Declarar explícitamente qué queda fuera del alcance de este cambio.
     - Mantener el cambio pequeño, implementable en máximo un día de trabajo.
   specs:
-    - Escribir los escenarios en formato Dado / Cuando / Entonces.
+    - Escribir los escenarios en el formato WHEN / THEN que exige OpenSpec, con el texto en español.
     - Incluir casos de error (datos inválidos, coordenadas fuera de rango, falta de permisos).
   design:
     - Indicar qué archivos se tocan en cada capa (frontend, api, backend) y por qué.
