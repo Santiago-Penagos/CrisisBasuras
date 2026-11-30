@@ -16,13 +16,22 @@ The system SHALL provide a frontend structure using vanilla JavaScript ES module
 #### Scenario: api/index.js switches between mock and real API
 - **WHEN** `USE_MOCK` is `true`
 - **THEN** `api/index.js` imports `* as mockApi` from `./mockApi.js` and `* as reportesApi` from `./reportesApi.js` completely (sin import condicional) and exports `api = USE_MOCK ? mockApi : reportesApi`
-- **THEN** `api` expone tanto `getReportes` como `crearReporte`
+- **THEN** `api` expone `getReportes`, `crearReporte`, `login`, `cambiarEstado` y `eliminarReporte`
 - **WHEN** `USE_MOCK` is `false`
-- **THEN** `api` es `reportesApi` con `getReportes` y `crearReporte`
+- **THEN** `api` es `reportesApi` con `getReportes`, `crearReporte`, `login`, `cambiarEstado` y `eliminarReporte`
 
 #### Scenario: main.js imports only from api/index.js
 - **WHEN** `main.js` starts
 - **THEN** it imports `{ api } from './api/index.js'` and calls `api.getReportes()` to load reports
+
+#### Scenario: main.js has single entry point
+- **WHEN** `main.js` runs
+- **THEN** it imports `{ api } from './api/index.js'`, `{ initMap, renderReportes } from './map/mapView.js'` and `{ showLoading, showError, showSuccess } from './ui/mensajes.js'`
+- **THEN** it initializes the map and calls `api.getReportes()` to load reports
+
+#### Scenario: auth/sesion.js only manages token state
+- **WHEN** `auth/sesion.js` is imported
+- **THEN** it exports `iniciarSesion`, `cerrarSesion`, `obtenerToken` and `estaAutenticado` without importing DOM, Leaflet or API modules
 
 #### Scenario: mapView renders GeoJSON with Leaflet
 - **WHEN** `mapView.js` receives `FeatureCollection` reportes
@@ -41,20 +50,13 @@ The system SHALL provide a frontend structure using vanilla JavaScript ES module
 - **WHEN** `mockApi.getReportes()` is called
 - **THEN** it simulates a 500ms delay with `await new Promise(r => setTimeout(r, 500))` before resolving
 
-## Requirements coordination in ES modules
+### Requirement: Mensajes sin interpretación de HTML
+`ui/mensajes.js` SHALL mostrar los mensajes de carga, éxito y error como texto, sin interpretar HTML. Los datos de la API o del usuario SHALL NOT inyectarse como HTML.
 
-The system SHALL ensure that all import paths use `.js` extensions and there are no circular dependencies.
+#### Scenario: Mensaje con etiquetas HTML
+- **WHEN** un mensaje contiene `<b>hola</b>`
+- **THEN** la interfaz muestra el texto literal `<b>hola</b>` y no lo interpreta como HTML
 
-#### Scenario: config.js has no side-effect imports
-- **WHEN** `config.js` is imported by any module
-- **THEN** it only exports `API_URL` and `USE_MOCK` constants, no `import` statements
-
-#### Scenario: api/index.js uses complete imports
-- **WHEN** `api/index.js` is loaded
-- **THEN** it imports `{ USE_MOCK } from '../config.js'`, `import * as mockApi from './mockApi.js'`, and `import * as reportesApi from './reportesApi.js'`
-- **THEN** it exports `const api = USE_MOCK ? mockApi : reportesApi`
-
-#### Scenario: main.js has single entry point
-- **WHEN** `main.js` runs
-- **THEN** it imports `{ getReportes } from './api/index.js'` and `import mapView from './map/mapView.js'` and `import mensajes from './ui/mensajes.js'`
-- **THEN** it calls `getReportes()` then `mapView.render()` then `mensajes.showLoading()`
+#### Scenario: Error con contenido malicioso
+- **WHEN** el detalle de un error de la API contiene `<img src=x onerror=alert(1)>`
+- **THEN** la interfaz muestra el texto literal y no ejecuta el script

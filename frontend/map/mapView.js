@@ -3,15 +3,14 @@ import { ESTADOS, infoEstado, infoTipo } from '../catalogos.js';
 let map;
 let markersLayer;
 let marcadorTemporal = null;
+let esAdmin = false;
+let callbacksAdmin = {
+  onCambiarEstado: async () => {},
+  onEliminar: async () => {}
+};
 
+const marcadoresPorId = new Map();
 const COLOR_MARCADOR_TEMPORAL = '#1565c0';
-
-const escaparHTML = (texto) => String(texto ?? '')
-  .replace(/&/g, '&amp;')
-  .replace(/</g, '&lt;')
-  .replace(/>/g, '&gt;')
-  .replace(/"/g, '&quot;')
-  .replace(/'/g, '&#39;');
 
 const formatearFecha = (creadoEn) => {
   if (!creadoEn) {
@@ -28,27 +27,132 @@ const formatearFecha = (creadoEn) => {
   }).format(fecha);
 };
 
-const construirPopup = ({ id, tipo, descripcion, estado, creado_en }) => {
-  const tipoInfo = infoTipo(tipo);
-  const estadoInfo = infoEstado(estado);
-  return `
-  <strong>ID: ${escaparHTML(id)}</strong><br/>
-  <strong>Tipo: ${escaparHTML(tipoInfo.etiqueta)}</strong><br/>
-  <strong>Descripción: ${escaparHTML(descripcion)}</strong><br/>
-  <strong>Estado: <span class="popup-estado-color" style="background-color:${estadoInfo.color};"></span>${escaparHTML(estadoInfo.etiqueta)}</strong><br/>
-  <strong>Creado: ${escaparHTML(formatearFecha(creado_en))}</strong>
-`;
+const agregarLineaTexto = (contenedor, etiqueta, valor) => {
+  const linea = document.createElement('div');
+  const titulo = document.createElement('strong');
+  titulo.textContent = `${etiqueta}: `;
+  linea.appendChild(titulo);
+  linea.appendChild(document.createTextNode(String(valor ?? '')));
+  contenedor.appendChild(linea);
+};
+
+const crearPuntoEstado = (color) => {
+  const punto = document.createElement('span');
+  punto.className = 'popup-estado-color';
+  punto.style.backgroundColor = color;
+  return punto;
+};
+
+const crearControlesAdmin = (reporte) => {
+  const contenedor = document.createElement('div');
+  contenedor.className = 'popup-admin';
+
+  const label = document.createElement('label');
+  label.textContent = 'Cambiar estado';
+
+  const select = document.createElement('select');
+  select.className = 'popup-admin-select';
+  select.setAttribute('aria-label', 'Cambiar estado');
+
+  if (!ESTADOS[reporte.estado]) {
+    const desconocido = document.createElement('option');
+    desconocido.value = '';
+    desconocido.textContent = 'Desconocido';
+    desconocido.disabled = true;
+    desconocido.selected = true;
+    select.appendChild(desconocido);
+  }
+
+  Object.entries(ESTADOS).forEach(([valor, { etiqueta }]) => {
+    const opcion = document.createElement('option');
+    opcion.value = valor;
+    opcion.textContent = etiqueta;
+    if (valor === reporte.estado) {
+      opcion.selected = true;
+    }
+    select.appendChild(opcion);
+  });
+
+  select.addEventListener('change', () => {
+    const estadoAnterior = reporte.estado;
+    const nuevoEstado = select.value;
+    if (!nuevoEstado || nuevoEstado === estadoAnterior) {
+      return;
+    }
+    select.disabled = true;
+    Promise.resolve()
+      .then(() => callbacksAdmin.onCambiarEstado(reporte.id, nuevoEstado))
+      .catch(() => {
+        select.value = estadoAnterior;
+        select.disabled = false;
+      });
+  });
+
+  label.appendChild(select);
+
+  const boton = document.createElement('button');
+  boton.type = 'button';
+  boton.className = 'popup-admin-eliminar';
+  boton.textContent = 'Eliminar';
+  boton.addEventListener('click', () => {
+    if (!window.confirm('¿Eliminar este reporte? Esta acción no se puede deshacer.')) {
+      return;
+    }
+    boton.disabled = true;
+    Promise.resolve()
+      .then(() => callbacksAdmin.onEliminar(reporte.id))
+      .catch(() => {
+        boton.disabled = false;
+      });
+  });
+
+  contenedor.appendChild(label);
+  contenedor.appendChild(boton);
+  return contenedor;
+};
+
+const construirPopup = (reporte) => {
+  const tipoInfo = infoTipo(reporte.tipo);
+  const estadoInfo = infoEstado(reporte.estado);
+  const contenedor = document.createElement('div');
+  contenedor.className = 'popup-reporte';
+
+  agregarLineaTexto(contenedor, 'ID', reporte.id);
+  agregarLineaTexto(contenedor, 'Tipo', tipoInfo.etiqueta);
+  agregarLineaTexto(contenedor, 'Descripción', reporte.descripcion);
+
+  const lineaEstado = document.createElement('div');
+  const tituloEstado = document.createElement('strong');
+  tituloEstado.textContent = 'Estado: ';
+  lineaEstado.appendChild(tituloEstado);
+  lineaEstado.appendChild(crearPuntoEstado(estadoInfo.color));
+  lineaEstado.appendChild(document.createTextNode(estadoInfo.etiqueta));
+  contenedor.appendChild(lineaEstado);
+
+  agregarLineaTexto(contenedor, 'Creado', formatearFecha(reporte.creado_en));
+
+  if (esAdmin) {
+    contenedor.appendChild(crearControlesAdmin(reporte));
+  }
+
+  L.DomEvent.disableClickPropagation(contenedor);
+  L.DomEvent.disableScrollPropagation(contenedor);
+  return contenedor;
 };
 
 const crearMarcador = (latlng, props) => {
   const estadoInfo = infoEstado(props.estado);
-  return L.circleMarker(latlng, {
+  const marker = L.circleMarker(latlng, {
     radius: 9,
     weight: 2,
     color: '#ffffff',
     fillColor: estadoInfo.color,
-    fillOpacity: 0.9
+    fillOpacity: 0.9,
+    bubblingMouseEvents: false
   }).bindPopup(construirPopup(props));
+  marker.reporte = props;
+  marcadoresPorId.set(String(props.id), marker);
+  return marker;
 };
 
 const crearLeyenda = () => {
@@ -83,10 +187,15 @@ export const initMap = () => {
 
 export const renderReportes = (featureCollection, layer) => {
   layer.clearLayers();
+  marcadoresPorId.clear();
 
-  L.geoJSON(featureCollection, {
+  const geoJsonLayer = L.geoJSON(featureCollection, {
     pointToLayer: (feature, latlng) => crearMarcador(latlng, feature.properties)
-  }).addTo(layer);
+  });
+
+  geoJsonLayer.eachLayer((marker) => {
+    markersLayer.addLayer(marker);
+  });
 };
 
 export const onMapClick = (callback) => {
@@ -124,4 +233,37 @@ export const agregarReporte = (reporte) => {
   const marker = crearMarcador([reporte.latitud, reporte.longitud], reporte);
   marker.addTo(markersLayer);
   return marker;
+};
+
+export const actualizarReporte = (reporte) => {
+  const marker = marcadoresPorId.get(String(reporte.id));
+  if (!marker) {
+    return;
+  }
+  marker.reporte = reporte;
+  marker.setStyle({ fillColor: infoEstado(reporte.estado).color });
+  marker.setPopupContent(construirPopup(reporte));
+  return marker;
+};
+
+export const quitarReporte = (id) => {
+  const clave = String(id);
+  const marker = marcadoresPorId.get(clave);
+  if (!marker || !markersLayer.hasLayer(marker)) {
+    return;
+  }
+  markersLayer.removeLayer(marker);
+  marcadoresPorId.delete(clave);
+};
+
+export const configurarAdmin = ({ esAdmin: activo, onCambiarEstado, onEliminar } = {}) => {
+  esAdmin = Boolean(activo);
+  callbacksAdmin = {
+    onCambiarEstado: onCambiarEstado || (async () => {}),
+    onEliminar: onEliminar || (async () => {})
+  };
+
+  marcadoresPorId.forEach((marker) => {
+    marker.setPopupContent(construirPopup(marker.reporte));
+  });
 };

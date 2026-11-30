@@ -6,7 +6,10 @@ import {
   mostrarMarcadorTemporal,
   quitarMarcadorTemporal,
   centrarMapa,
-  agregarReporte
+  agregarReporte,
+  actualizarReporte,
+  quitarReporte,
+  configurarAdmin
 } from './map/mapView.js';
 import {
   iniciarFormulario,
@@ -16,11 +19,136 @@ import {
   mostrarErrores,
   estaAbierto
 } from './ui/formulario.js';
+import {
+  iniciarLogin,
+  abrirLogin,
+  cerrarLogin,
+  mostrarError as mostrarErrorLogin
+} from './ui/login.js';
+import {
+  iniciarSesion,
+  cerrarSesion,
+  obtenerToken,
+  estaAutenticado
+} from './auth/sesion.js';
 import { showLoading, showError, showSuccess } from './ui/mensajes.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
   // Inicializar mapa y obtener la capa de marcadores
-  const { map, markersLayer } = initMap();
+  const { markersLayer } = initMap();
+  const btnAdmin = document.getElementById('btn-admin');
+
+  function actualizarBotonAdmin() {
+    if (!btnAdmin) {
+      return;
+    }
+    btnAdmin.textContent = estaAutenticado() ? 'Cerrar sesión' : 'Admin';
+  }
+
+  function configurarModoAdmin() {
+    configurarAdmin({
+      esAdmin: estaAutenticado(),
+      onCambiarEstado: manejarCambioEstado,
+      onEliminar: manejarEliminarReporte
+    });
+  }
+
+  function finalizarSesion(mensaje) {
+    cerrarSesion();
+    actualizarBotonAdmin();
+    configurarModoAdmin();
+    if (mensaje) {
+      showError({ message: mensaje });
+    }
+  }
+
+  function manejarErrorSesion(error) {
+    if (error && error.status === 401) {
+      finalizarSesion('Tu sesión expiró. Inicia sesión de nuevo.');
+      return true;
+    }
+    return false;
+  }
+
+  async function manejarCambioEstado(id, estado) {
+    try {
+      const reporte = await api.cambiarEstado(id, estado, obtenerToken());
+      actualizarReporte(reporte);
+      showSuccess('Estado actualizado');
+    } catch (error) {
+      if (manejarErrorSesion(error)) {
+        throw error;
+      }
+      if (error.status === 404) {
+        quitarReporte(id);
+        showError({ message: 'El reporte ya no existe' });
+        throw error;
+      }
+      showError(error);
+      throw error;
+    }
+  }
+
+  async function manejarEliminarReporte(id) {
+    try {
+      await api.eliminarReporte(id, obtenerToken());
+      quitarReporte(id);
+      showSuccess('Reporte eliminado');
+    } catch (error) {
+      if (manejarErrorSesion(error)) {
+        throw error;
+      }
+      if (error.status === 404) {
+        quitarReporte(id);
+        showError({ message: 'El reporte ya no existe' });
+        throw error;
+      }
+      showError(error);
+      throw error;
+    }
+  }
+
+  iniciarLogin({
+    onIngresar: async ({ usuario, password }) => {
+      const boton = document.getElementById('btn-ingresar-login');
+      if (boton) {
+        boton.disabled = true;
+      }
+
+      try {
+        const { access_token } = await api.login(usuario, password);
+        iniciarSesion(access_token);
+        actualizarBotonAdmin();
+        configurarModoAdmin();
+        cerrarLogin();
+        showSuccess('Sesión iniciada');
+      } catch (error) {
+        if (error.status === 401) {
+          mostrarErrorLogin('Usuario o contraseña incorrectos');
+        } else {
+          mostrarErrorLogin(error.message || 'No se pudo iniciar sesión');
+        }
+      } finally {
+        if (boton) {
+          boton.disabled = false;
+        }
+      }
+    }
+  });
+
+  if (btnAdmin) {
+    btnAdmin.addEventListener('click', () => {
+      if (estaAutenticado()) {
+        finalizarSesion(null);
+        showSuccess('Sesión cerrada');
+      } else {
+        abrirLogin();
+      }
+    });
+  }
+
+  actualizarBotonAdmin();
+  configurarModoAdmin();
 
   iniciarFormulario({
     onEnviar: async (formData) => {

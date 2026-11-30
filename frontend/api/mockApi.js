@@ -1,4 +1,40 @@
-import { USE_MOCK } from '../config.js';
+const USUARIO_MOCK = 'admin';
+const PASSWORD_MOCK = 'admin123';
+const TOKEN_MOCK = 'mock-token';
+const ESTADOS_VALIDOS = ['reportado', 'en_atencion', 'limpiado'];
+
+const crearError = (mensaje, status) => {
+  const error = new Error(mensaje);
+  error.status = status;
+  return error;
+};
+
+const validarToken = (token) => {
+  if (token !== TOKEN_MOCK) {
+    throw crearError('Sesión inválida o vencida', 401);
+  }
+};
+
+const buscarReporte = (id) => reportes.find(
+  (feature) => feature.properties.id === Number(id)
+);
+
+const construirReporte = (feature, actualizadoEn = feature.properties.creado_en) => {
+  const [longitud, latitud] = feature.geometry.coordinates;
+  return {
+    id: feature.properties.id,
+    latitud,
+    longitud,
+    tipo: feature.properties.tipo,
+    descripcion: feature.properties.descripcion,
+    estado: feature.properties.estado,
+    foto_url: feature.properties.tiene_foto
+      ? `/api/v1/reportes/${feature.properties.id}/foto`
+      : null,
+    creado_en: feature.properties.creado_en,
+    actualizado_en: actualizadoEn
+  };
+};
 
 const reportes = [
   {
@@ -113,4 +149,44 @@ export const crearReporte = async (formData) => {
   });
 
   return reporte;
+};
+
+export const login = async (usuario, password) => {
+  if (usuario !== USUARIO_MOCK || password !== PASSWORD_MOCK) {
+    throw crearError('Usuario o contraseña incorrectos', 401);
+  }
+
+  return {
+    access_token: TOKEN_MOCK,
+    token_type: 'bearer'
+  };
+};
+
+export const cambiarEstado = async (id, estado, token) => {
+  validarToken(token);
+
+  if (!ESTADOS_VALIDOS.includes(estado)) {
+    throw crearError('Estado inválido', 422);
+  }
+
+  const feature = buscarReporte(id);
+  if (!feature) {
+    throw crearError('El reporte no existe', 404);
+  }
+
+  feature.properties.estado = estado;
+  return construirReporte(feature, new Date().toISOString());
+};
+
+export const eliminarReporte = async (id, token) => {
+  validarToken(token);
+
+  const indice = reportes.findIndex(
+    (feature) => feature.properties.id === Number(id)
+  );
+  if (indice === -1) {
+    throw crearError('El reporte no existe', 404);
+  }
+
+  reportes.splice(indice, 1);
 };

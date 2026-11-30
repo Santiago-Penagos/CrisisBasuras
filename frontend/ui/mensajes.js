@@ -1,22 +1,39 @@
-export const showLoading = (mensaje = 'Cargando...') => {
-  const section = document.getElementById('mensajes');
-  section.innerHTML = `<div class="loading">${mensaje}</div>`;
+const obtenerSeccion = () => document.getElementById('mensajes');
+
+const mostrar = (mensaje, clase) => {
+  const section = obtenerSeccion();
+  if (!section) {
+    return;
+  }
+
+  section.textContent = '';
+
+  const div = document.createElement('div');
+  div.className = clase;
+  div.textContent = mensaje;
+
+  section.appendChild(div);
   section.classList.add('visible');
 };
 
+export const showLoading = (mensaje = 'Cargando...') => {
+  mostrar(mensaje, 'loading');
+};
+
 export const showSuccess = (mensaje) => {
-  const section = document.getElementById('mensajes');
-  section.innerHTML = `<div class="success">${mensaje}</div>`;
-  section.classList.add('visible');
-  // Auto-dismiss after 3 seconds
+  mostrar(mensaje, 'success');
   setTimeout(() => {
+    const section = obtenerSeccion();
+    if (!section) {
+      return;
+    }
     section.classList.remove('visible');
-    section.innerHTML = '';
+    section.textContent = '';
   }, 3000);
 };
 
 export const showError = (error) => {
-  const section = document.getElementById('mensajes');
-  section.innerHTML = `<div class="error">Error: ${error.detail || error.message || 'Error desconocido'}</div>`;
-  section.classList.add('visible');
+  const detalle = Array.isArray(error?.detail) ? error.detail[0]?.msg : error?.detail;
+  const mensaje = detalle || error?.message || 'Error desconocido';
+  mostrar(`Error: ${mensaje}`, 'error');
 };
