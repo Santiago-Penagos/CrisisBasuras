@@ -40,6 +40,31 @@ header { padding: 0.5rem; background: #2c3e50; color: white; text-align: center;
   cursor: pointer;
 }
 
+/* Leyenda de estados: arriba a la derecha, no captura clics */
+.leyenda {
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 6px;
+  padding: 0.4rem 0.55rem;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  font-size: 0.75rem;
+  line-height: 1.2;
+  pointer-events: none;
+}
+.leyenda-titulo { font-weight: 700; margin-bottom: 0.25rem; }
+.leyenda-fila { display: flex; align-items: center; gap: 0.35rem; }
+.leyenda-fila + .leyenda-fila { margin-top: 0.15rem; }
+.leyenda-color,
+.popup-estado-color {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  box-sizing: border-box;
+}
+.leyenda-color { flex: 0 0 auto; }
+.popup-estado-color { margin-right: 0.3rem; vertical-align: middle; }
+
 /* Modal de crear reporte: bottom sheet en celular, centrado en desktop */
 .modal {
   position: fixed;

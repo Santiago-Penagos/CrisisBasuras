@@ -80,6 +80,8 @@ context: |
   ## Convenciones
   - API REST bajo el prefijo /api/v1. Respuestas JSON. Errores con el formato {"detail": "..."}.
   - Código (variables, funciones, clases) en inglés; textos de la interfaz, specs y documentación en español.
+  Excepción: los identificadores del frontend (archivos, funciones y variables) están en español,
+  en coherencia con lo ya implementado.
   - Tipado con type hints en todo el código Python. Funciones cortas y nombres descriptivos.
   - Configuración por variables de entorno (.env); nunca subir secretos al repositorio.
   - Cada carpeta (frontend, api, backend) con su propio README corto.
