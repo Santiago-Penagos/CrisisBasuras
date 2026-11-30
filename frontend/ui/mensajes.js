@@ -1,19 +1,51 @@
 const obtenerSeccion = () => document.getElementById('mensajes');
 
-const mostrar = (mensaje, clase) => {
+let temporizadorExito = null;
+
+const cancelarAutoOcultado = () => {
+  if (temporizadorExito) {
+    clearTimeout(temporizadorExito);
+    temporizadorExito = null;
+  }
+};
+
+const limpiar = () => {
+  cancelarAutoOcultado();
+  const section = obtenerSeccion();
+  if (section) {
+    section.replaceChildren();
+  }
+};
+
+const mostrar = (mensaje, clase, { onReintentar } = {}) => {
   const section = obtenerSeccion();
   if (!section) {
     return;
   }
 
-  section.textContent = '';
+  cancelarAutoOcultado();
 
-  const div = document.createElement('div');
-  div.className = clase;
-  div.textContent = mensaje;
+  const aviso = document.createElement('div');
+  aviso.className = `aviso ${clase}`;
 
-  section.appendChild(div);
-  section.classList.add('visible');
+  const texto = document.createElement('span');
+  texto.className = 'aviso-texto';
+  texto.textContent = mensaje;
+  aviso.appendChild(texto);
+
+  if (typeof onReintentar === 'function') {
+    const boton = document.createElement('button');
+    boton.type = 'button';
+    boton.className = 'aviso-reintentar';
+    boton.textContent = 'Reintentar';
+    boton.addEventListener('click', () => {
+      limpiar();
+      onReintentar();
+    });
+    aviso.appendChild(boton);
+  }
+
+  section.replaceChildren(aviso);
 };
 
 export const showLoading = (mensaje = 'Cargando...') => {
@@ -22,18 +54,14 @@ export const showLoading = (mensaje = 'Cargando...') => {
 
 export const showSuccess = (mensaje) => {
   mostrar(mensaje, 'success');
-  setTimeout(() => {
-    const section = obtenerSeccion();
-    if (!section) {
-      return;
-    }
-    section.classList.remove('visible');
-    section.textContent = '';
-  }, 3000);
+  temporizadorExito = setTimeout(limpiar, 3000);
 };
 
-export const showError = (error) => {
+export const showError = (error, opciones = {}) => {
   const detalle = Array.isArray(error?.detail) ? error.detail[0]?.msg : error?.detail;
-  const mensaje = detalle || error?.message || 'Error desconocido';
-  mostrar(`Error: ${mensaje}`, 'error');
+  const mensaje = detalle
+    || error?.message
+    || (typeof error === 'string' ? error : '')
+    || 'Ocurrió un error inesperado. Intenta de nuevo.';
+  mostrar(mensaje, 'error', opciones);
 };

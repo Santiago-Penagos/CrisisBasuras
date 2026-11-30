@@ -2,6 +2,7 @@ let callbacks = {
   onIngresar: async () => {}
 };
 let elementos = null;
+let elementoFocoOrigen = null;
 
 const obtenerElementos = () => {
   if (!elementos) {
@@ -36,10 +37,33 @@ export const estaAbierto = () => {
   return Boolean(modal) && !modal.classList.contains('oculto');
 };
 
+const guardarFocoOrigen = () => {
+  const activo = document.activeElement;
+  if (activo && activo !== document.body && activo !== document.documentElement) {
+    elementoFocoOrigen = activo;
+    return;
+  }
+  elementoFocoOrigen = document.getElementById('btn-admin');
+};
+
+const restaurarFoco = () => {
+  const { modal } = obtenerElementos();
+  const origen = elementoFocoOrigen;
+  if (origen && origen.isConnected && !modal.contains(origen)) {
+    origen.focus();
+  } else {
+    document.getElementById('btn-admin')?.focus();
+  }
+  elementoFocoOrigen = null;
+};
+
 export const abrirLogin = () => {
   const { modal, usuario } = obtenerElementos();
   if (!modal) {
     return;
+  }
+  if (!estaAbierto()) {
+    guardarFocoOrigen();
   }
   limpiarError();
   modal.classList.remove('oculto');
@@ -53,11 +77,15 @@ export const cerrarLogin = () => {
   if (!modal) {
     return;
   }
+  const estabaAbierto = !modal.classList.contains('oculto');
   modal.classList.add('oculto');
   if (form) {
     form.reset();
   }
   limpiarError();
+  if (estabaAbierto) {
+    restaurarFoco();
+  }
 };
 
 export const iniciarLogin = ({ onIngresar }) => {
@@ -85,4 +113,12 @@ export const iniciarLogin = ({ onIngresar }) => {
   if (btnCancelar) {
     btnCancelar.addEventListener('click', () => cerrarLogin());
   }
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !estaAbierto()) {
+      return;
+    }
+    event.preventDefault();
+    cerrarLogin();
+  });
 };

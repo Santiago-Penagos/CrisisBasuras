@@ -42,6 +42,29 @@ sesion.iniciarSesion('token-invalido');
 
 Luego intente cambiar un estado o eliminar; el mock responderá 401.
 
+## Avisos globales
+
+- Carga: fondo neutro; muestra "Cargando..." y, si la API tarda, el aviso de servidor despertando.
+- Éxito: fondo verde claro; se oculta solo después de 3 segundos.
+- Error: fondo rojo claro, sin el prefijo "Error:"; puede incluir el botón "Reintentar".
+- Los avisos aparecen arriba al centro, debajo del header, sin tapar los controles de zoom, la leyenda, el botón de ubicación ni el formulario.
+- El contenedor `#mensajes` es una región viva con `role="status"`, `aria-live="polite"` y `aria-atomic="true"`.
+
+## Teclado y foco en los modales
+
+- Con el modal de reporte abierto, `Esc` ejecuta el mismo camino que "Cancelar": cierra el modal, limpia el formulario y quita el marcador temporal.
+- Al cerrar el formulario por "Cancelar", por `Esc` o después de crear un reporte, el foco vuelve al elemento que lo abrió o al contenedor del mapa.
+- Con el login abierto, `Esc` cierra el modal, limpia el formulario y borra el error; el foco vuelve al botón "Admin" o "Cerrar sesión" del header.
+- Si el modal correspondiente está cerrado, `Esc` no tiene efecto.
+- Solo puede haber un modal abierto a la vez: al pulsar "Admin" con el formulario abierto, primero se cierra el formulario y se quita el marcador temporal; mientras el login está abierto, los clics en el mapa no abren el formulario ni crean marcador.
+
+## Simular lentitud, timeout y reintento
+
+- El mock espera `RETRASO_GET_REPORTES_MS = 500` en `api/mockApi.js`. Para ver el aviso de servidor despertando, súbalo temporalmente a `6000` y recargue; a los 5 segundos debe aparecer "El servidor está despertando, puede tardar hasta un minuto…". Restaure `500` al terminar.
+- Para probar el timeout sin esperar 75 segundos, baje temporalmente `MS_TIMEOUT` en `ui/cargaInicial.js` (por ejemplo a `6000`), mantenga el mock lento y recargue. Debe aparecer un error con "Reintentar"; al pulsarlo se inicia un nuevo intento sin recargar la página. Restaure `75000` al terminar.
+- Para probar una respuesta tardía, inicie un intento lento, deje que venza el timeout y pulse "Reintentar"; la respuesta del primer intento no debe renderizar reportes ni reemplazar el estado del intento vigente.
+- Los valores finales del repositorio son `RETRASO_GET_REPORTES_MS = 500` y `MS_TIMEOUT = 75000`.
+
 ## Arquitectura
 
 El frontend está dividido en módulos ES sin dependencias externas:
@@ -50,13 +73,14 @@ El frontend está dividido en módulos ES sin dependencias externas:
 - `catalogos.js`: única fuente de tipos y estados. `TIPOS` guarda etiquetas y `ESTADOS` guarda etiqueta y color; `infoTipo` e `infoEstado` devuelven "Desconocido" gris para valores fuera del catálogo.
 - `api/index.js`: switch runtime que selecciona entre `mockApi` y `reportesApi` según `USE_MOCK`. Ambos exponen `getReportes`, `crearReporte`, `login`, `cambiarEstado` y `eliminarReporte`.
 - `auth/sesion.js`: único dueño del token en memoria; expone `iniciarSesion`, `cerrarSesion`, `obtenerToken` y `estaAutenticado` sin tocar DOM, Leaflet ni API.
-- `main.js`: punto de entrada y composition root. Inicializa el mapa, carga reportes, compone login/sesión con la API y maneja loading/error states y acciones de administrador.
+- `main.js`: punto de entrada y composition root. Inicializa el mapa, conecta `ui/cargaInicial.js` con la API y el mapa, compone login/sesión y maneja las acciones de administrador.
+- `ui/cargaInicial.js`: controla el aviso de carga, el aviso de servidor despertando a los 5 s, el timeout de 75 s, el número de intento y el reintento; recibe la función de carga y callbacks de presentación.
 - `map/mapView.js`: usa `L.geoJSON()` con `pointToLayer` para renderizar reportes como `L.circleMarker` sin conversiones manuales de coordenadas. Mantiene un índice `Map` por id para actualizar o quitar marcadores. El color sale de `infoEstado`; el popup se construye como nodos DOM con `textContent` y, en modo admin, incluye select de estado y botón Eliminar; la leyenda superior derecha se construye desde `ESTADOS`.
-- `ui/formulario.js`: valida con el catálogo y llena el select de tipos desde `TIPOS`.
-- `ui/login.js`: modal de acceso, validación de campos y callback `onIngresar`; no llama a la API ni guarda el token.
-- `ui/mensajes.js`: muestra estados "Cargando...", éxito y error con `textContent`, sin interpretar HTML.
+- `ui/formulario.js`: valida con el catálogo, llena el select de tipos desde `TIPOS`, cierra con `Esc` y restaura el foco al cerrar.
+- `ui/login.js`: modal de acceso, validación de campos, cierre con `Esc`, restauración de foco y callback `onIngresar`; no llama a la API ni guarda el token.
+- `ui/mensajes.js`: presenta avisos de carga, éxito y error con tipos visuales, `textContent` y reintento opcional; nunca interpreta HTML.
 - `index.html`: estructura con mapa Leaflet, header con botón Admin/Cerrar sesión, modal de reporte y modal de login.
-- `css/styles.css`: estilos mobile-first, header flex, mapa 100% height, overlay de carga, modales y controles del popup.
+- `css/styles.css`: estilos mobile-first, header flex, mapa 100% height, avisos por tipo, modales y controles del popup.
 
 ## Colores de estado
 

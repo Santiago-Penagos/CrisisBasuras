@@ -17,12 +17,13 @@ import {
   actualizarCoordenadas,
   cerrarFormulario,
   mostrarErrores,
-  estaAbierto
+  estaAbierto as estaFormularioAbierto
 } from './ui/formulario.js';
 import {
   iniciarLogin,
   abrirLogin,
   cerrarLogin,
+  estaAbierto as estaLoginAbierto,
   mostrarError as mostrarErrorLogin
 } from './ui/login.js';
 import {
@@ -32,6 +33,7 @@ import {
   estaAutenticado
 } from './auth/sesion.js';
 import { showLoading, showError, showSuccess } from './ui/mensajes.js';
+import { crearCargaInicial } from './ui/cargaInicial.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
   // Inicializar mapa y obtener la capa de marcadores
@@ -108,6 +110,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
+  function cerrarFormularioYMarcador() {
+    cerrarFormulario();
+    quitarMarcadorTemporal();
+  }
+
   iniciarLogin({
     onIngresar: async ({ usuario, password }) => {
       const boton = document.getElementById('btn-ingresar-login');
@@ -142,6 +149,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         finalizarSesion(null);
         showSuccess('Sesión cerrada');
       } else {
+        if (estaFormularioAbierto()) {
+          cerrarFormularioYMarcador();
+        }
+        btnAdmin.focus();
         abrirLogin();
       }
     });
@@ -159,8 +170,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       try {
         const reporte = await api.crearReporte(formData);
-        cerrarFormulario();
-        quitarMarcadorTemporal();
+        cerrarFormularioYMarcador();
         agregarReporte(reporte);
         showSuccess('Reporte creado');
       } catch (error) {
@@ -172,14 +182,16 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     },
     onCancelar: () => {
-      cerrarFormulario();
-      quitarMarcadorTemporal();
+      cerrarFormularioYMarcador();
     }
   });
 
   onMapClick((coords) => {
+    if (estaLoginAbierto()) {
+      return;
+    }
     mostrarMarcadorTemporal(coords);
-    if (estaAbierto()) {
+    if (estaFormularioAbierto()) {
       actualizarCoordenadas(coords);
     } else {
       abrirFormulario(coords);
@@ -187,6 +199,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   document.getElementById('btn-ubicacion').addEventListener('click', () => {
+    if (estaLoginAbierto()) {
+      return;
+    }
     if (!navigator.geolocation) {
       showError({ message: 'No se pudo obtener tu ubicación. Toca el mapa para marcar el punto.' });
       return;
@@ -194,6 +209,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        if (estaLoginAbierto()) {
+          return;
+        }
         const coords = {
           lat: position.coords.latitude,
           lng: position.coords.longitude
@@ -213,19 +231,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     );
   });
 
-  // Mostrar estado de carga
-  showLoading();
+  const cargaInicial = crearCargaInicial({
+    cargar: () => api.getReportes(),
+    alCargar: (reportes) => renderReportes(reportes, markersLayer),
+    mostrarCarga: showLoading,
+    mostrarError: showError,
+    mostrarExito: showSuccess
+  });
 
-  try {
-    // Cargar reportes desde API (mock o real según USE_MOCK)
-    // main.js es el único módulo que llama a api.getReportes()
-    const reportes = await api.getReportes();
-
-    // Pasar los datos y la capa a la función de renderizado
-    renderReportes(reportes, markersLayer);
-
-    showSuccess('Reportes cargados exitosamente');
-  } catch (error) {
-    showError(error);
-  }
+  cargaInicial.iniciar();
 });
