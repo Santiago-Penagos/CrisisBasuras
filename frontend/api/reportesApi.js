@@ -8,6 +8,8 @@ const crearError = (mensaje, status) => {
   return error;
 };
 
+export const urlFoto = (id) => `${API_URL}/api/v1/reportes/${id}/foto`;
+
 const fetchSeguro = async (url, opciones) => {
   try {
     return await fetch(url, opciones);

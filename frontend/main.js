@@ -37,7 +37,7 @@ import { crearCargaInicial } from './ui/cargaInicial.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
   // Inicializar mapa y obtener la capa de marcadores
-  const { markersLayer } = initMap();
+  const { markersLayer } = initMap({ urlFoto: api.urlFoto });
   const btnAdmin = document.getElementById('btn-admin');
 
   function actualizarBotonAdmin() {

@@ -16,12 +16,55 @@ const obtenerElementos = () => {
     coordenadas: document.getElementById('coordenadas'),
     tipo: document.getElementById('tipo'),
     descripcion: document.getElementById('descripcion'),
-    contador: document.getElementById('contador-descripcion')
+    contador: document.getElementById('contador-descripcion'),
+    foto: document.getElementById('foto'),
+    vistaPrevia: document.getElementById('vista-previa-foto'),
+    imgVistaPrevia: document.getElementById('img-vista-previa'),
+    btnQuitarFoto: document.getElementById('btn-quitar-foto')
   };
   return elementos;
 };
 
 const MENSAJE_TIPO_INVALIDO = `Debe ser uno de: ${TIPOS_VALIDOS.join(', ')}`;
+const TIPOS_FOTO_VALIDOS = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_FOTO_BYTES = 5 * 1024 * 1024;
+const MENSAJE_FOTO_FORMATO = "Formato no compatible. Usa JPG, PNG o WEBP; en iPhone puedes elegir 'Más compatible' en Ajustes > Cámara > Formatos";
+const MENSAJE_FOTO_TAMANO = 'La foto no puede superar los 5 MB';
+
+let urlVistaPrevia = null;
+
+const validarFoto = (foto) => {
+  if (!foto) {
+    return null;
+  }
+  if (!TIPOS_FOTO_VALIDOS.includes(foto.type)) {
+    return MENSAJE_FOTO_FORMATO;
+  }
+  if (foto.size > MAX_FOTO_BYTES) {
+    return MENSAJE_FOTO_TAMANO;
+  }
+  return null;
+};
+
+const revocarVistaPrevia = () => {
+  if (urlVistaPrevia) {
+    URL.revokeObjectURL(urlVistaPrevia);
+    urlVistaPrevia = null;
+  }
+};
+
+const actualizarVistaPrevia = (foto) => {
+  const el = obtenerElementos();
+  revocarVistaPrevia();
+  if (!foto) {
+    el.imgVistaPrevia.removeAttribute('src');
+    el.vistaPrevia.hidden = true;
+    return;
+  }
+  urlVistaPrevia = URL.createObjectURL(foto);
+  el.imgVistaPrevia.src = urlVistaPrevia;
+  el.vistaPrevia.hidden = false;
+};
 
 const poblarTipos = (select) => {
   select.querySelectorAll('option[value]:not([value=""])').forEach((option) => option.remove());
@@ -65,6 +108,11 @@ export const validarReporte = (datos) => {
   const descripcion = String(datos.descripcion ?? '').trim();
   if (descripcion.length < 1 || descripcion.length > 300) {
     errores.descripcion = 'Debe tener entre 1 y 300 caracteres';
+  }
+
+  const errorFoto = validarFoto(datos.foto);
+  if (errorFoto) {
+    errores.foto = errorFoto;
   }
 
   return { valido: Object.keys(errores).length === 0, errores };
@@ -134,6 +182,7 @@ export const cerrarFormulario = () => {
   const estabaAbierto = !el.modal.classList.contains('oculto');
   el.modal.classList.add('oculto');
   el.form.reset();
+  actualizarVistaPrevia(null);
   el.latitud.value = '';
   el.longitud.value = '';
   el.coordenadas.textContent = '';
@@ -157,7 +206,8 @@ export const iniciarFormulario = ({ onEnviar, onCancelar }) => {
       latitud: el.latitud.value,
       longitud: el.longitud.value,
       tipo: el.tipo.value,
-      descripcion: el.descripcion.value
+      descripcion: el.descripcion.value,
+      foto: el.foto.files?.[0] ?? null
     };
 
     const { valido, errores } = validarReporte(datos);
@@ -171,6 +221,9 @@ export const iniciarFormulario = ({ onEnviar, onCancelar }) => {
     formData.append('longitud', datos.longitud);
     formData.append('tipo', datos.tipo);
     formData.append('descripcion', datos.descripcion.trim());
+    if (datos.foto) {
+      formData.append('foto', datos.foto);
+    }
     callbacks.onEnviar(formData);
   });
 
@@ -188,5 +241,24 @@ export const iniciarFormulario = ({ onEnviar, onCancelar }) => {
 
   el.descripcion.addEventListener('input', () => {
     el.contador.textContent = String(el.descripcion.value.length);
+  });
+
+  el.foto.addEventListener('change', () => {
+    const archivo = el.foto.files?.[0] ?? null;
+    const errorFoto = validarFoto(archivo);
+    const span = document.getElementById('error-foto');
+    if (span) {
+      span.textContent = errorFoto ?? '';
+    }
+    actualizarVistaPrevia(errorFoto ? null : archivo);
+  });
+
+  el.btnQuitarFoto.addEventListener('click', () => {
+    el.foto.value = '';
+    const span = document.getElementById('error-foto');
+    if (span) {
+      span.textContent = '';
+    }
+    actualizarVistaPrevia(null);
   });
 };

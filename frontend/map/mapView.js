@@ -4,6 +4,7 @@ let map;
 let markersLayer;
 let marcadorTemporal = null;
 let esAdmin = false;
+let resolverUrlFoto = () => null;
 let callbacksAdmin = {
   onCambiarEstado: async () => {},
   onEliminar: async () => {}
@@ -41,6 +42,39 @@ const crearPuntoEstado = (color) => {
   punto.className = 'popup-estado-color';
   punto.style.backgroundColor = color;
   return punto;
+};
+
+const tieneFoto = (reporte) => Boolean(reporte.tiene_foto || reporte.foto_url);
+
+const crearMiniatura = (reporte) => {
+  const url = resolverUrlFoto(reporte.id);
+  if (!url) {
+    const respaldo = document.createElement('span');
+    respaldo.className = 'popup-foto-respaldo';
+    respaldo.textContent = 'Foto no disponible';
+    return respaldo;
+  }
+
+  const enlace = document.createElement('a');
+  enlace.className = 'popup-foto';
+  enlace.target = '_blank';
+  enlace.rel = 'noopener noreferrer';
+  enlace.href = url;
+
+  const imagen = document.createElement('img');
+  imagen.loading = 'lazy';
+  imagen.decoding = 'async';
+  imagen.alt = `Foto del reporte: ${infoTipo(reporte.tipo).etiqueta} (ID ${reporte.id})`;
+  imagen.addEventListener('error', () => {
+    const respaldo = document.createElement('span');
+    respaldo.className = 'popup-foto-respaldo';
+    respaldo.textContent = 'Foto no disponible';
+    enlace.replaceWith(respaldo);
+  });
+  imagen.src = url;
+
+  enlace.appendChild(imagen);
+  return enlace;
 };
 
 const crearControlesAdmin = (reporte) => {
@@ -131,6 +165,10 @@ const construirPopup = (reporte) => {
 
   agregarLineaTexto(contenedor, 'Creado', formatearFecha(reporte.creado_en));
 
+  if (tieneFoto(reporte)) {
+    contenedor.appendChild(crearMiniatura(reporte));
+  }
+
   if (esAdmin) {
     contenedor.appendChild(crearControlesAdmin(reporte));
   }
@@ -173,7 +211,8 @@ const crearLeyenda = () => {
   return leyenda;
 };
 
-export const initMap = () => {
+export const initMap = ({ urlFoto } = {}) => {
+  resolverUrlFoto = typeof urlFoto === 'function' ? urlFoto : () => null;
   map = L.map('map').setView([4.6097, -74.0817], 12); // Bogotá, zoom 12
 
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {

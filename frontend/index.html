@@ -39,6 +39,14 @@
         <div class="contador"><span id="contador-descripcion">0</span>/300</div>
         <span class="error-campo" id="error-descripcion"></span>
 
+        <label for="foto">Foto (opcional)</label>
+        <input id="foto" name="foto" type="file" accept="image/jpeg,image/png,image/webp">
+        <span class="error-campo" id="error-foto"></span>
+        <div id="vista-previa-foto" class="vista-previa-foto" hidden>
+          <img id="img-vista-previa" alt="Vista previa de la foto seleccionada">
+          <button type="button" id="btn-quitar-foto" class="btn-quitar-foto">Quitar foto</button>
+        </div>
+
         <span class="error-campo error-general" id="error-general"></span>
 
         <div class="acciones">
