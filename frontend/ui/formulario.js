@@ -18,6 +18,7 @@ const obtenerElementos = () => {
     descripcion: document.getElementById('descripcion'),
     contador: document.getElementById('contador-descripcion'),
     foto: document.getElementById('foto'),
+    fotoCamara: document.getElementById('foto-camara'),
     vistaPrevia: document.getElementById('vista-previa-foto'),
     imgVistaPrevia: document.getElementById('img-vista-previa'),
     btnQuitarFoto: document.getElementById('btn-quitar-foto')
@@ -252,7 +253,19 @@ export const iniciarFormulario = ({ onEnviar, onCancelar }) => {
     }
     actualizarVistaPrevia(errorFoto ? null : archivo);
   });
-
+  // La foto tomada con la camara se pasa al input principal (#foto),
+  // asi la validacion, la vista previa y el envio siguen igual.
+  el.fotoCamara.addEventListener('change', () => {
+    const archivo = el.fotoCamara.files?.[0];
+    if (!archivo) {
+      return;
+    }
+    const transferencia = new DataTransfer();
+    transferencia.items.add(archivo);
+    el.foto.files = transferencia.files;
+    el.fotoCamara.value = '';
+    el.foto.dispatchEvent(new Event('change'));
+  });
   el.btnQuitarFoto.addEventListener('click', () => {
     el.foto.value = '';
     const span = document.getElementById('error-foto');
