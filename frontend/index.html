@@ -39,8 +39,13 @@
         <div class="contador"><span id="contador-descripcion">0</span>/300</div>
         <span class="error-campo" id="error-descripcion"></span>
 
-        <label for="foto">Foto (opcional)</label>
-        <input id="foto" name="foto" type="file" accept="image/*">
+         <span class="etiqueta-campo">Foto (opcional)</span>
+        <div class="botones-foto">
+          <label for="foto-camara" class="btn-foto">📷 Tomar foto</label>
+          <label for="foto" class="btn-foto">🖼️ Elegir de galería</label>
+        </div>
+        <input id="foto-camara" type="file" accept="image/*" capture="environment" class="input-oculto">
+        <input id="foto" name="foto" type="file" accept="image/*" class="input-oculto">
         <span class="error-campo" id="error-foto"></span>
         <div id="vista-previa-foto" class="vista-previa-foto" hidden>
           <img id="img-vista-previa" alt="Vista previa de la foto seleccionada">
