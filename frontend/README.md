@@ -12,6 +12,15 @@
     - `USE_MOCK = true`: usa datos simulados en memoria (5 reportes de Bogotá). Ideal para desarrollo sin necesidad de la API levantada.
     - `USE_MOCK = false`: consume la API real en `/api/v1/reportes`.
 
+## URL del backend
+
+`config.js` elige la URL de la API según dónde corre la página:
+
+- Si `window.location.hostname` es `localhost` o `127.0.0.1`, usa `http://localhost:3000`.
+- En cualquier otro caso, usa la constante `API_URL_PRODUCCION`, que por ahora conserva el valor de ejemplo `https://TU-BACKEND.onrender.com` hasta tener la URL real de Render.
+
+Para producción, solo reemplace `API_URL_PRODUCCION` por la URL real del backend. `config.js` debe seguir exportando únicamente los valores `API_URL` y `USE_MOCK`, sin importar otros módulos.
+
 ## Credenciales de desarrollo del panel administrador
 
 Estas credenciales solo existen en el mock y solo funcionan con `USE_MOCK = true`:
@@ -69,7 +78,7 @@ Luego intente cambiar un estado o eliminar; el mock responderá 401.
 
 El frontend está dividido en módulos ES sin dependencias externas:
 
-- `config.js`: exporta `API_URL` y `USE_MOCK` (solo valores).
+- `config.js`: elige `API_URL` según el hostname (`localhost`/`127.0.0.1` → backend local, otro → `API_URL_PRODUCCION`) y exporta `API_URL` y `USE_MOCK` (solo valores, sin importar otros módulos).
 - `catalogos.js`: única fuente de tipos y estados. `TIPOS` guarda etiquetas y `ESTADOS` guarda etiqueta y color; `infoTipo` e `infoEstado` devuelven "Desconocido" gris para valores fuera del catálogo.
 - `api/index.js`: switch runtime que selecciona entre `mockApi` y `reportesApi` según `USE_MOCK`. Ambos exponen `getReportes`, `crearReporte`, `login`, `cambiarEstado` y `eliminarReporte`.
 - `auth/sesion.js`: único dueño del token en memoria; expone `iniciarSesion`, `cerrarSesion`, `obtenerToken` y `estaAutenticado` sin tocar DOM, Leaflet ni API.
