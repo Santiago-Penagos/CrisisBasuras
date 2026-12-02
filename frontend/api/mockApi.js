@@ -16,6 +16,13 @@ const validarToken = (token) => {
   }
 };
 
+const fotosPorId = new Map();
+
+const crearImagenMuestra = (id) => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220"><rect width="320" height="220" fill="#dfe6e9"/><text x="160" y="105" text-anchor="middle" font-family="sans-serif" font-size="20" fill="#2c3e50">Foto de muestra</text><text x="160" y="135" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#636e72">Reporte #${id}</text></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+};
+
 const buscarReporte = (id) => reportes.find(
   (feature) => feature.properties.id === Number(id)
 );
@@ -100,6 +107,14 @@ const reportes = [
   }
 ];
 
+reportes
+  .filter((feature) => feature.properties.tiene_foto)
+  .forEach((feature) => {
+    fotosPorId.set(String(feature.properties.id), crearImagenMuestra(feature.properties.id));
+  });
+
+export const urlFoto = (id) => fotosPorId.get(String(id)) ?? null;
+
 export const getReportes = async () => {
   await new Promise(resolve => setTimeout(resolve, RETRASO_GET_REPORTES_MS));
   return {
@@ -116,12 +131,18 @@ export const crearReporte = async (formData) => {
   const longitud = Number(formData.get('longitud'));
   const tipo = formData.get('tipo');
   const descripcion = formData.get('descripcion');
+  const foto = formData.get('foto');
+  const tieneFoto = foto instanceof Blob && foto.size > 0;
 
   const nuevoId = reportes.reduce(
     (max, feature) => Math.max(max, feature.properties.id),
     0
   ) + 1;
   const creadoEn = new Date().toISOString();
+
+  if (tieneFoto) {
+    fotosPorId.set(String(nuevoId), URL.createObjectURL(foto));
+  }
 
   const reporte = {
     id: nuevoId,
@@ -130,7 +151,7 @@ export const crearReporte = async (formData) => {
     tipo,
     descripcion,
     estado: 'reportado',
-    foto_url: null,
+    foto_url: tieneFoto ? `/api/v1/reportes/${nuevoId}/foto` : null,
     creado_en: creadoEn,
     actualizado_en: creadoEn
   };
@@ -143,7 +164,7 @@ export const crearReporte = async (formData) => {
       tipo: reporte.tipo,
       descripcion: reporte.descripcion,
       estado: reporte.estado,
-      tiene_foto: false,
+      tiene_foto: tieneFoto,
       creado_en: reporte.creado_en
     }
   });

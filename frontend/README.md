@@ -12,6 +12,24 @@
     - `USE_MOCK = true`: usa datos simulados en memoria (5 reportes de Bogotá). Ideal para desarrollo sin necesidad de la API levantada.
     - `USE_MOCK = false`: consume la API real en `/api/v1/reportes`.
 
+## URL del backend
+
+`config.js` elige la URL de la API según dónde corre la página:
+
+- Si `window.location.hostname` es `localhost` o `127.0.0.1`, usa `http://localhost:3000`.
+- En cualquier otro caso, usa la constante `API_URL_PRODUCCION`, que por ahora conserva el valor de ejemplo `https://TU-BACKEND.onrender.com` hasta tener la URL real de Render.
+
+Para producción, solo reemplace `API_URL_PRODUCCION` por la URL real del backend. `config.js` debe seguir exportando únicamente los valores `API_URL` y `USE_MOCK`, sin importar otros módulos.
+
+## Fotos de los reportes
+
+- El formulario de crear reporte tiene un campo de foto opcional (`input type="file"` con `accept="image/jpeg,image/png,image/webp"`). Acepta JPG, PNG y WEBP de hasta 5 MB (`5 * 1024 * 1024` bytes) y valida solo por MIME, igual que el backend.
+- Si el archivo no es JPG/PNG/WEBP, `#error-foto` muestra "Formato no compatible. Usa JPG, PNG o WEBP; en iPhone puedes elegir 'Más compatible' en Ajustes > Cámara > Formatos". Si supera 5 MB, muestra que la foto no puede superar los 5 MB.
+- Al elegir una foto válida se muestra una vista previa local y un botón "Quitar foto". La vista previa revoca su object URL al reemplazar, al quitar y al cerrar el formulario.
+- La foto se envía en el `FormData` solo cuando existe; el navegador construye el `multipart/form-data` sin que el código fije `Content-Type`.
+- La URL de la foto se resuelve con `api.urlFoto(id)`, no con `foto_url`. Con `USE_MOCK = false`, `reportesApi.urlFoto` devuelve `${API_URL}/api/v1/reportes/{id}/foto`, para que funcione aunque el frontend y la API estén en dominios distintos. Con `USE_MOCK = true`, `mockApi.urlFoto` devuelve el object URL de la foto subida (guardado en un `Map` en memoria) o una imagen de muestra para los reportes sembrados con `tiene_foto`.
+- En el popup, si el reporte tiene `tiene_foto` o `foto_url`, se muestra una miniatura con `loading="lazy"`, `decoding="async"` y `alt` con la etiqueta del tipo y el id. Al tocarla se abre la foto completa en una pestaña nueva. Si la imagen no carga, el popup muestra "Foto no disponible".
+
 ## Credenciales de desarrollo del panel administrador
 
 Estas credenciales solo existen en el mock y solo funcionan con `USE_MOCK = true`:
@@ -69,14 +87,14 @@ Luego intente cambiar un estado o eliminar; el mock responderá 401.
 
 El frontend está dividido en módulos ES sin dependencias externas:
 
-- `config.js`: exporta `API_URL` y `USE_MOCK` (solo valores).
+- `config.js`: elige `API_URL` según el hostname (`localhost`/`127.0.0.1` → backend local, otro → `API_URL_PRODUCCION`) y exporta `API_URL` y `USE_MOCK` (solo valores, sin importar otros módulos).
 - `catalogos.js`: única fuente de tipos y estados. `TIPOS` guarda etiquetas y `ESTADOS` guarda etiqueta y color; `infoTipo` e `infoEstado` devuelven "Desconocido" gris para valores fuera del catálogo.
-- `api/index.js`: switch runtime que selecciona entre `mockApi` y `reportesApi` según `USE_MOCK`. Ambos exponen `getReportes`, `crearReporte`, `login`, `cambiarEstado` y `eliminarReporte`.
+- `api/index.js`: switch runtime que selecciona entre `mockApi` y `reportesApi` según `USE_MOCK`. Ambos exponen `getReportes`, `crearReporte`, `urlFoto`, `login`, `cambiarEstado` y `eliminarReporte`.
 - `auth/sesion.js`: único dueño del token en memoria; expone `iniciarSesion`, `cerrarSesion`, `obtenerToken` y `estaAutenticado` sin tocar DOM, Leaflet ni API.
-- `main.js`: punto de entrada y composition root. Inicializa el mapa, conecta `ui/cargaInicial.js` con la API y el mapa, compone login/sesión y maneja las acciones de administrador.
+- `main.js`: punto de entrada y composition root. Inicializa el mapa con `initMap({ urlFoto: api.urlFoto })`, conecta `ui/cargaInicial.js` con la API y el mapa, compone login/sesión y maneja las acciones de administrador.
 - `ui/cargaInicial.js`: controla el aviso de carga, el aviso de servidor despertando a los 5 s, el timeout de 75 s, el número de intento y el reintento; recibe la función de carga y callbacks de presentación.
-- `map/mapView.js`: usa `L.geoJSON()` con `pointToLayer` para renderizar reportes como `L.circleMarker` sin conversiones manuales de coordenadas. Mantiene un índice `Map` por id para actualizar o quitar marcadores. El color sale de `infoEstado`; el popup se construye como nodos DOM con `textContent` y, en modo admin, incluye select de estado y botón Eliminar; la leyenda superior derecha se construye desde `ESTADOS`.
-- `ui/formulario.js`: valida con el catálogo, llena el select de tipos desde `TIPOS`, cierra con `Esc` y restaura el foco al cerrar.
+- `map/mapView.js`: usa `L.geoJSON()` con `pointToLayer` para renderizar reportes como `L.circleMarker` sin conversiones manuales de coordenadas. Mantiene un índice `Map` por id para actualizar o quitar marcadores. El color sale de `infoEstado`; el popup se construye como nodos DOM con `textContent` e incluye la miniatura de la foto usando el resolver `urlFoto` inyectado (no importa `api`); en modo admin agrega select de estado y botón Eliminar; la leyenda superior derecha se construye desde `ESTADOS`.
+- `ui/formulario.js`: valida con el catálogo, llena el select de tipos desde `TIPOS`, valida la foto por MIME y tamaño, gestiona la vista previa con object URL, cierra con `Esc` y restaura el foco al cerrar.
 - `ui/login.js`: modal de acceso, validación de campos, cierre con `Esc`, restauración de foco y callback `onIngresar`; no llama a la API ni guarda el token.
 - `ui/mensajes.js`: presenta avisos de carga, éxito y error con tipos visuales, `textContent` y reintento opcional; nunca interpreta HTML.
 - `index.html`: estructura con mapa Leaflet, header con botón Admin/Cerrar sesión, modal de reporte y modal de login.
@@ -103,5 +121,8 @@ El frontend está dividido en módulos ES sin dependencias externas:
 - Al eliminar, se pide confirmación; si se cancela no pasa nada y, si se confirma, el marcador desaparece.
 - Un 401 en una acción de administrador cierra la sesión y quita los controles; el token no sobrevive a un refresh.
 - Una descripción con `<b>hola</b>` debe verse literal en el popup y en los mensajes, sin ejecutar HTML.
+- Con `USE_MOCK=true`, los reportes 1, 3 y 5 muestran miniatura de muestra; un reporte creado con foto muestra vista previa, se envía con la parte `foto` y conserva la miniatura mientras dura la sesión.
+- Una foto con formato no permitido (por ejemplo HEIC) o de más de 5 MB debe mostrar el error en `#error-foto` y bloquear el envío; "Quitar foto" limpia la selección y la vista previa.
+- Al tocar una miniatura se abre la foto completa en una pestaña nueva; si la imagen falla, el popup muestra "Foto no disponible".
 - Con `USE_MOCK=false`: si la API está disponible, se muestran los reportes reales; si no, un mensaje de error claro.
 - Probar en desktop y en vista de celular (responsive design a partir de 640px), revisando header, modal de login, popup y controles táctiles.
