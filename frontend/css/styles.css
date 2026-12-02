@@ -278,3 +278,38 @@ header h1 { margin: 0; font-size: 1.05rem; }
     font-size: 0.95rem;
   }
 }
+/* Botones para tomar o elegir foto */
+.etiqueta-campo { display: block; margin-top: 0.75rem; font-weight: 600; font-size: 0.9rem; }
+.botones-foto { display: flex; gap: 0.5rem; margin-top: 0.25rem; }
+.modal-contenido .btn-foto {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 0;
+  padding: 0.5rem;
+  border: 1px solid #2c3e50;
+  border-radius: 6px;
+  background: #fff;
+  color: #2c3e50;
+  font-size: 0.95rem;
+  text-align: center;
+  cursor: pointer;
+}
+.modal-contenido .btn-foto:active { background: #eef2f5; }
+.modal-contenido .input-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  opacity: 0;
+}
+/* En computador no hay camara: solo se muestra "Elegir" */
+@media (hover: hover) and (pointer: fine) {
+  .modal-contenido .btn-foto[for="foto-camara"] { display: none; }
+}
